@@ -5,8 +5,6 @@ import { generateOtp, getOtpExpiryDate } from '../utils/generateOtp.js';
 import { generateToken } from '../utils/generateToken.js';
 import { sendOtpEmail } from '../utils/sendEmail.js';
 
-const devOtpStore = new Map();
-
 const buildAuthResponse = user => ({
     user,
     token: generateToken(user._id),
@@ -18,24 +16,13 @@ const setAndSendOtp = async (user, purpose) => {
     user.otpExpiresAt = getOtpExpiryDate();
     await user.save();
 
-    try {
-        await sendOtpEmail({
-            to: user.email,
-            name: user.name,
-            otp,
-            purpose,
-        });
-    } catch (error) {
-        console.error('Failed to send OTP email:', error.message);
-        if (process.env.NODE_ENV === 'production') {
-            throw error;
-        }
-        console.warn(`Development fallback OTP for ${purpose}: ${otp}`);
-    }
-
-    if (process.env.NODE_ENV !== 'production') {
-        devOtpStore.set(user.email, otp);
-    }
+    // Send OTP directly to email. If SMTP is not configured or fails, it will throw an error.
+    await sendOtpEmail({
+        to: user.email,
+        name: user.name,
+        otp,
+        purpose,
+    });
 
     return otp;
 };
@@ -68,9 +55,7 @@ const verifyUserOtp = async ({ email, otp, requireVerifiedUser = false }) => {
     user.otp = undefined;
     user.otpExpiresAt = undefined;
 
-    if (process.env.NODE_ENV !== 'production') {
-        devOtpStore.delete(email);
-    }
+
 
     return { user };
 };
@@ -100,11 +85,10 @@ export const register = async (req, res) => {
             isEmailVerified: false,
         });
 
-        const otp = await setAndSendOtp(user, 'Register');
+        await setAndSendOtp(user, 'Register');
 
         sendResponse(res, 201, true, 'Registration OTP sent to email', {
             email: user.email,
-            ...(process.env.NODE_ENV !== 'production' && { otp }),
         });
     } catch (error) {
         sendErrorResponse(res, 500, 'Failed to register user', error);
@@ -149,20 +133,18 @@ export const login = async (req, res) => {
         }
 
         if (!user.isEmailVerified) {
-            const otp = await setAndSendOtp(user, 'Register');
+            await setAndSendOtp(user, 'Register');
 
             return sendResponse(res, 200, true, 'Please verify your email. Verification OTP sent to email', {
                 email: user.email,
                 requiresEmailVerification: true,
-                ...(process.env.NODE_ENV !== 'production' && { otp }),
             });
         }
 
-        const otp = await setAndSendOtp(user, 'Login');
+        await setAndSendOtp(user, 'Login');
 
         sendResponse(res, 200, true, 'Login OTP sent to email', {
             email: user.email,
-            ...(process.env.NODE_ENV !== 'production' && { otp }),
         });
     } catch (error) {
         sendErrorResponse(res, 500, 'Failed to log in user', error);
@@ -199,26 +181,4 @@ export const getProfile = async (req, res) => {
     sendResponse(res, 200, true, 'Profile fetched successfully', req.user);
 };
 
-export const getDevOtp = async (req, res) => {
-    if (process.env.NODE_ENV === 'production') {
-        return sendErrorResponse(res, 403, 'Developer OTP retrieval is not allowed in production');
-    }
 
-    let email = req.query.email;
-
-    if (!email) {
-        return sendErrorResponse(res, 400, 'Email query parameter is required');
-    }
-
-    if (typeof email === 'string') {
-        email = email.replace(/ /g, '+');
-    }
-
-    const otp = devOtpStore.get(email);
-
-    if (!otp) {
-        return sendErrorResponse(res, 404, 'No OTP found for this email or it has already been verified');
-    }
-
-    sendResponse(res, 200, true, 'Development OTP retrieved', { email, otp });
-};

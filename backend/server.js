@@ -2,12 +2,12 @@ import 'dotenv/config';
 import app from './src/app.js';
 import connectDB from './src/config/db.js';
 import { logger } from './src/utils/logger.js';
-import { createSmtpTransport } from './src/config/smtp.js';
+import { initializeSmtp } from './src/config/smtp.js';
 
 const PORT = process.env.PORT || 3000;
 
 connectDB();
-await createSmtpTransport(); // ✅ await added
+await initializeSmtp(); // ✅ await added
 
 app.listen(PORT, () => {
     logger.success(`Server running on http://localhost:${PORT}`);
