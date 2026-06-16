@@ -70,13 +70,7 @@ const Register = () => {
 
             toast.success('Registration OTP sent to your email.');
 
-            const navigationState = { email: formData.email };
-            if (response?.otp) {
-                navigationState.otp = response.otp;
-                toast.success(`Development OTP: ${response.otp}`);
-            }
-
-            navigate('/verify-register-otp', { state: navigationState });
+            navigate('/verify-register-otp', { state: { email: formData.email } });
         } catch (error) {
             const errorMessage = error.response?.data?.message || 'Registration failed';
             setErrors({ form: errorMessage });

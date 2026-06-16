@@ -12,7 +12,7 @@ const VerifyLoginOtp = () => {
     const { verifyLoginOtp } = useAuth();
     const [formData, setFormData] = useState({
         email: location.state?.email || '',
-        otp: location.state?.otp || '',
+        otp: '',
     });
     const [errors, setErrors] = useState({});
     const [isLoading, setIsLoading] = useState(false);
@@ -53,13 +53,7 @@ const VerifyLoginOtp = () => {
             <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-8">
                 <h2 className="text-3xl font-bold text-center text-gray-900 mb-8">Verify Login</h2>
                 {errors.form && <ErrorMessage message={errors.form} type="error" />}
-                {location.state?.otp && (
-                    <div className="mb-6 rounded-lg border border-yellow-300 bg-yellow-50 p-4 text-sm text-yellow-900">
-                        <p className="font-semibold">Development OTP</p>
-                        <p className="mt-2">Use this OTP to sign in:</p>
-                        <p className="mt-2 text-lg font-bold">{location.state.otp}</p>
-                    </div>
-                )}
+
 
                 <form onSubmit={handleSubmit} className="space-y-6">
                     <div>

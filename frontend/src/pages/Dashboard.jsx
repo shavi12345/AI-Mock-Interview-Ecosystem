@@ -14,6 +14,7 @@ import {
     Sparkles,
     Target,
     TrendingUp,
+    Volume2,
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '../context/AuthContext';
@@ -26,12 +27,128 @@ const getScoreClass = (score = 0) => {
     return 'bg-rose-500/15 text-rose-300';
 };
 
+const placementSubjects = [
+    'Data Structures & Algorithms',
+    'System Design & Scalability',
+    'DBMS & SQL Queries',
+    'Operating Systems & Threads',
+    'Computer Networks & Protocols'
+];
+
+const tips = [
+    "Before coding, talk through the brute-force approach first and explain its complexity.",
+    "For recursion or DP problems, declare base cases and state transition relations clearly.",
+    "Always state time and space complexities in Big-O notation when wrapping up your answer.",
+    "Dry run your code with a small custom test case before the interviewer asks you to.",
+    "Confirm details like duplicate values, negative numbers, or empty lists to show detail orientation.",
+    "Structure your answers: Approach -> Dry Run -> Complexity Analysis -> Edge cases."
+];
+
 const Dashboard = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
     const [interviews, setInterviews] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
+
+    const [voices, setVoices] = useState([]);
+    const [selectedVoice, setSelectedVoice] = useState(localStorage.getItem('interviewer_voice_name') || '');
+    const [voiceRate, setVoiceRate] = useState(parseFloat(localStorage.getItem('interviewer_voice_rate') || '1.0'));
+    const [voicePitch, setVoicePitch] = useState(parseFloat(localStorage.getItem('interviewer_voice_pitch') || '1.0'));
+    const [tipIndex, setTipIndex] = useState(0);
+
+    const loadChecklist = () => {
+        const saved = localStorage.getItem('placement_checklist');
+        if (saved) {
+            try {
+                return JSON.parse(saved);
+            } catch (e) {
+                return ['Data Structures & Algorithms'];
+            }
+        }
+        return ['Data Structures & Algorithms'];
+    };
+
+    const [checkedSubjects, setCheckedSubjects] = useState(loadChecklist());
+
+    const toggleSubject = (subj) => {
+        const next = checkedSubjects.includes(subj)
+            ? checkedSubjects.filter(s => s !== subj)
+            : [...checkedSubjects, subj];
+        setCheckedSubjects(next);
+        localStorage.setItem('placement_checklist', JSON.stringify(next));
+    };
+
+    const readinessPercent = Math.round((checkedSubjects.length / placementSubjects.length) * 100);
+
+    useEffect(() => {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+            const updateVoices = () => {
+                const list = window.speechSynthesis.getVoices();
+                const englishVoices = list.filter(v => v.lang.startsWith('en'));
+                setVoices(englishVoices);
+                if (!selectedVoice && englishVoices.length > 0) {
+                    const best = selectBestVoiceName(englishVoices);
+                    setSelectedVoice(best);
+                    localStorage.setItem('interviewer_voice_name', best);
+                }
+            };
+            updateVoices();
+            window.speechSynthesis.onvoiceschanged = updateVoices;
+            return () => {
+                window.speechSynthesis.onvoiceschanged = null;
+            };
+        }
+    }, [selectedVoice]);
+
+    const selectBestVoiceName = (englishVoices) => {
+        const priorities = [
+            /google.*us.*english/i,
+            /microsoft.*natural/i,
+            /microsoft.*aria/i,
+            /microsoft.*guy/i,
+            /microsoft.*zira/i,
+            /samantha/i,
+            /daniel/i
+        ];
+        for (const pattern of priorities) {
+            const match = englishVoices.find(v => pattern.test(v.name));
+            if (match) return match.name;
+        }
+        return englishVoices[0]?.name || '';
+    };
+
+    const handleVoiceChange = (e) => {
+        const name = e.target.value;
+        setSelectedVoice(name);
+        localStorage.setItem('interviewer_voice_name', name);
+    };
+
+    const handleRateChange = (e) => {
+        const rate = parseFloat(e.target.value);
+        setVoiceRate(rate);
+        localStorage.setItem('interviewer_voice_rate', rate.toString());
+    };
+
+    const handlePitchChange = (e) => {
+        const pitch = parseFloat(e.target.value);
+        setVoicePitch(pitch);
+        localStorage.setItem('interviewer_voice_pitch', pitch.toString());
+    };
+
+    const testVoice = () => {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance("Welcome! I am your AI interviewer. Adjust my speed, pitch, and voice type to fit your preferences.");
+            utterance.rate = voiceRate;
+            utterance.pitch = voicePitch;
+            const voiceObj = window.speechSynthesis.getVoices().find(v => v.name === selectedVoice);
+            if (voiceObj) {
+                utterance.voice = voiceObj;
+            }
+            window.speechSynthesis.speak(utterance);
+        }
+    };
 
     useEffect(() => {
         const fetchDashboardData = async () => {
@@ -222,6 +339,180 @@ const Dashboard = () => {
                             </motion.div>
                         );
                     })}
+                </div>
+
+                {/* Interactive BTech Placement Readiness, Tips, and Voice Settings Grid */}
+                <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                    {/* BTech Placement Readiness Tracker */}
+                    <motion.div
+                        className="rounded-3xl border border-white/10 bg-slate-900/90 p-6 shadow-2xl shadow-slate-950/40 relative overflow-hidden flex flex-col justify-between"
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                    >
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <Target className="h-5 w-5 text-emerald-400" />
+                                <h3 className="text-lg font-bold text-white">Placement Readiness</h3>
+                            </div>
+                            <p className="text-xs text-slate-400 mb-4">Track BTech core subjects preparation progress.</p>
+                            <div className="space-y-2.5">
+                                {placementSubjects.map((subj) => (
+                                    <label key={subj} className="flex items-center gap-3 text-sm text-slate-200 cursor-pointer select-none transition hover:text-white">
+                                        <input
+                                            type="checkbox"
+                                            checked={checkedSubjects.includes(subj)}
+                                            onChange={() => toggleSubject(subj)}
+                                            className="w-4 h-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500 focus:ring-offset-slate-900 accent-emerald-500"
+                                        />
+                                        <span className={checkedSubjects.includes(subj) ? 'line-through text-slate-500' : ''}>{subj}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex items-center gap-4 bg-slate-950/60 rounded-2xl p-4 border border-white/5">
+                            <div className="relative w-14 h-14 flex items-center justify-center flex-shrink-0">
+                                <svg className="w-14 h-14 transform -rotate-90">
+                                    <circle cx="28" cy="28" r="22" stroke="#1e293b" strokeWidth="4" fill="transparent" />
+                                    <circle
+                                        cx="28"
+                                        cy="28"
+                                        r="22"
+                                        stroke="#10b981"
+                                        strokeWidth="4"
+                                        fill="transparent"
+                                        strokeDasharray={2 * Math.PI * 22}
+                                        strokeDashoffset={2 * Math.PI * 22 - (readinessPercent / 100) * (2 * Math.PI * 22)}
+                                        className="transition-all duration-500 ease-out"
+                                    />
+                                </svg>
+                                <span className="absolute text-xs font-black text-white">{readinessPercent}%</span>
+                            </div>
+                            <div>
+                                <p className="text-xs font-bold text-slate-300">Readiness Score</p>
+                                <p className="text-[10px] text-slate-400">Target 100% to qualify for BTech mocks.</p>
+                            </div>
+                        </div>
+                    </motion.div>
+
+                    {/* Rotating Placement Tips */}
+                    <motion.div
+                        className="rounded-3xl border border-white/10 bg-slate-900/90 p-6 shadow-2xl shadow-slate-950/40 relative overflow-hidden flex flex-col justify-between"
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.1 }}
+                    >
+                        <div>
+                            <div className="flex items-center justify-between mb-4">
+                                <div className="flex items-center gap-2">
+                                    <Sparkles className="h-5 w-5 text-amber-400" />
+                                    <h3 className="text-lg font-bold text-white">Daily Prep Tips</h3>
+                                </div>
+                                <span className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500">Tip {tipIndex + 1}/{tips.length}</span>
+                            </div>
+                            <p className="text-xs text-slate-400 mb-6">Expert advice for technical interviews.</p>
+                            
+                            <div className="min-h-[100px] flex items-center justify-center p-4 rounded-2xl bg-white/5 border border-white/5 text-center">
+                                <motion.p
+                                    key={tipIndex}
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    className="text-sm font-semibold text-slate-200 italic leading-relaxed"
+                                >
+                                    {tips[tipIndex]}
+                                </motion.p>
+                            </div>
+                        </div>
+
+                        <Button
+                            type="button"
+                            onClick={() => setTipIndex((prev) => (prev + 1) % tips.length)}
+                            className="mt-6 w-full border border-slate-700 bg-slate-950 text-slate-200 hover:bg-slate-800"
+                        >
+                            Next Placement Tip
+                        </Button>
+                    </motion.div>
+
+                    {/* AI Interviewer Speech Voice Settings */}
+                    <motion.div
+                        className="rounded-3xl border border-white/10 bg-slate-900/90 p-6 shadow-2xl shadow-slate-950/40 relative overflow-hidden flex flex-col justify-between"
+                        initial={{ opacity: 0, y: 15 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                    >
+                        <div>
+                            <div className="flex items-center gap-2 mb-4">
+                                <Volume2 className="h-5 w-5 text-sky-400" />
+                                <h3 className="text-lg font-bold text-white">AI Voice Assistant</h3>
+                            </div>
+                            <p className="text-xs text-slate-400 mb-4">Customize how questions sound in mock rooms.</p>
+
+                            <div className="space-y-3">
+                                <div>
+                                    <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Voice Profile</label>
+                                    <select
+                                        value={selectedVoice}
+                                        onChange={handleVoiceChange}
+                                        className="w-full text-xs bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:ring-1 focus:ring-sky-500"
+                                    >
+                                        {voices.length === 0 ? (
+                                            <option value="">Detecting English Voices...</option>
+                                        ) : (
+                                            voices.map((v) => (
+                                                <option key={v.name} value={v.name}>
+                                                    {v.name.replace(/Microsoft|Google/g, '').trim()} ({v.lang})
+                                                </option>
+                                            ))
+                                        )}
+                                    </select>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Speed</span>
+                                            <span className="text-[10px] font-semibold text-slate-400">{voiceRate}x</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="0.5"
+                                            max="2"
+                                            step="0.1"
+                                            value={voiceRate}
+                                            onChange={handleRateChange}
+                                            className="w-full accent-sky-400 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                                        />
+                                    </div>
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pitch</span>
+                                            <span className="text-[10px] font-semibold text-slate-400">{voicePitch}</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min="0.5"
+                                            max="1.5"
+                                            step="0.1"
+                                            value={voicePitch}
+                                            onChange={handlePitchChange}
+                                            className="w-full accent-sky-400 h-1 bg-slate-800 rounded-lg appearance-none cursor-pointer"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="mt-6 flex gap-2">
+                            <Button
+                                type="button"
+                                onClick={testVoice}
+                                disabled={voices.length === 0}
+                                className="flex-1 bg-sky-500 text-white hover:bg-sky-400"
+                            >
+                                Test AI Voice
+                            </Button>
+                        </div>
+                    </motion.div>
                 </div>
 
                 <div className="mb-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

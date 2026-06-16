@@ -72,6 +72,26 @@ const formatElapsedTime = (seconds) => {
     return `${minutes}:${remainingSeconds}`;
 };
 
+const selectBestVoice = (voices) => {
+    const priorities = [
+        /google.*us.*english/i,
+        /microsoft.*natural/i,
+        /microsoft.*aria/i,
+        /microsoft.*guy/i,
+        /microsoft.*zira/i,
+        /samantha/i,
+        /daniel/i,
+        /english/i,
+        /en-us/i,
+        /en-/i
+    ];
+    for (const pattern of priorities) {
+        const match = voices.find(v => pattern.test(v.name) && v.lang.startsWith('en'));
+        if (match) return match;
+    }
+    return voices.find(v => v.lang.startsWith('en')) || voices[0];
+};
+
 const countWords = (value = '') => value.trim().split(/\s+/).filter(Boolean).length;
 
 const InterviewSession = () => {
@@ -201,9 +221,14 @@ const InterviewSession = () => {
 
         try {
             synthRef.current.cancel();
+
+            const savedVoiceName = localStorage.getItem('interviewer_voice_name');
+            const savedRate = localStorage.getItem('interviewer_voice_rate');
+            const savedPitch = localStorage.getItem('interviewer_voice_pitch');
+
             const utterance = new SpeechSynthesisUtterance(interview.questions[currentIdx].question);
-            utterance.rate = 1;
-            utterance.pitch = 1;
+            utterance.rate = savedRate ? parseFloat(savedRate) : 1.0;
+            utterance.pitch = savedPitch ? parseFloat(savedPitch) : 1.0;
             utterance.volume = 1;
 
             // Get voices with a fallback
@@ -212,18 +237,30 @@ const InterviewSession = () => {
                 // If voices are not loaded yet, try waiting a bit
                 setTimeout(() => {
                     voices = synthRef.current.getVoices();
-                    const englishVoice = voices.find((voice) => voice.lang.startsWith('en'));
-                    if (englishVoice) {
-                        utterance.voice = englishVoice;
+                    let selectedVoice = null;
+                    if (savedVoiceName) {
+                        selectedVoice = voices.find(v => v.name === savedVoiceName);
+                    }
+                    if (!selectedVoice) {
+                        selectedVoice = selectBestVoice(voices);
+                    }
+                    if (selectedVoice) {
+                        utterance.voice = selectedVoice;
                     }
                     synthRef.current.speak(utterance);
                 }, 100);
                 return;
             }
 
-            const englishVoice = voices.find((voice) => voice.lang.startsWith('en'));
-            if (englishVoice) {
-                utterance.voice = englishVoice;
+            let selectedVoice = null;
+            if (savedVoiceName) {
+                selectedVoice = voices.find(v => v.name === savedVoiceName);
+            }
+            if (!selectedVoice) {
+                selectedVoice = selectBestVoice(voices);
+            }
+            if (selectedVoice) {
+                utterance.voice = selectedVoice;
             }
 
             synthRef.current.speak(utterance);

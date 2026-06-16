@@ -49,24 +49,14 @@ const Login = () => {
             setIsLoading(true);
             const data = await login(formData.email, formData.password);
 
-            const navigationState = { email: formData.email };
-
             if (data?.requiresEmailVerification) {
-                if (data?.otp) {
-                    navigationState.otp = data.otp;
-                    toast.success(`Development OTP: ${data.otp}`);
-                }
                 toast.success('Verification OTP sent to your email.');
-                navigate('/verify-register-otp', { state: navigationState });
+                navigate('/verify-register-otp', { state: { email: formData.email } });
                 return;
             }
 
-            if (data?.otp) {
-                navigationState.otp = data.otp;
-                toast.success(`Development OTP: ${data.otp}`);
-            }
             toast.success('Login OTP sent to your email.');
-            navigate('/verify-login-otp', { state: navigationState });
+            navigate('/verify-login-otp', { state: { email: formData.email } });
         } catch (error) {
             const errorMessage = error.response?.data?.message || 'Login failed';
             setErrors({ form: errorMessage });
